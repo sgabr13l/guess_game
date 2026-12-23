@@ -4,6 +4,8 @@ Estrutura em Docker Compose para o [guess_game](https://github.com/fams/guess_ga
 
 **Depois de subir, acesse: http://localhost:30300**
 
+> **Versão em Kubernetes (k3d, Helm e HPA):** instruções em [k8s/README.md](k8s/README.md).
+
 O código da aplicação não foi alterado. O README do projeto original está em [README-original.md](README-original.md).
 
 ## Como rodar

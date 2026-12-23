@@ -1,0 +1,50 @@
+# Valores padrão do chart. Funciona sem nenhuma alteração.
+
+backend:
+  image: sgabr13l/guess-backend
+  tag: "1.0.0"
+  resources:
+    # O HPA calcula o percentual de uso em relação ao "requests.cpu".
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  autoscaling:
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 60
+    # Tempo com pouca carga antes de reduzir (o padrão do Kubernetes é 300).
+    scaleDownStabilizationSeconds: 60
+
+frontend:
+  image: sgabr13l/guess-frontend
+  tag: "1.0.0"
+  replicas: 2
+  # Porta aberta nos nós do cluster (entre 30000 e 32767).
+  nodePort: 30300
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
+
+postgres:
+  image: postgres
+  tag: "17.12-alpine"
+  # Só valem na criação do volume. A aplicação escreve a senha no log ao
+  # iniciar: use apenas uma senha de demonstração.
+  database: guess
+  user: guess
+  password: guess-demo
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi

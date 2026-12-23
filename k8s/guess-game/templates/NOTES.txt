@@ -1,0 +1,9 @@
+Para acessar o jogo, deixe este comando rodando:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-frontend 30300:80
+
+e abra http://localhost:30300
+
+Para acompanhar o autoscaling do backend:
+
+  kubectl -n {{ .Release.Namespace }} get hpa -w
