@@ -1,0 +1,8 @@
+# Contexto do backend: só entra o que a imagem usa.
+*
+!requirements.txt
+!run.py
+!guess/
+!repository/
+!docker/
+**/__pycache__/

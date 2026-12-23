@@ -1,0 +1,97 @@
+# Jogo de adivinhação: http://localhost:30300
+#
+# Funciona sem configuração extra. Para mudar versões, porta, senha ou número
+# de réplicas, copie .env.example para .env e edite os valores.
+
+name: guess-game
+
+# Configuração comum aos containers que executam a imagem do backend.
+x-backend: &backend
+  image: guess-backend:${BACKEND_VERSION:-1.0.0}
+  build:
+    context: .
+    args:
+      PYTHON_VERSION: ${PYTHON_VERSION:-3.12}
+  environment:
+    FLASK_DB_TYPE: postgres
+    FLASK_DB_HOST: db
+    FLASK_DB_NAME: ${POSTGRES_DB:-guess}
+    FLASK_DB_USER: ${POSTGRES_USER:-guess}
+    FLASK_DB_PASSWORD: ${POSTGRES_PASSWORD:-guess-demo}
+    # Lida pelo driver do Postgres: não espera indefinidamente por um banco fora do ar.
+    PGCONNECT_TIMEOUT: "3"
+
+services:
+  db:
+    image: postgres:${POSTGRES_VERSION:-17.12-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-guess}
+      POSTGRES_USER: ${POSTGRES_USER:-guess}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-guess-demo}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - db-net
+    healthcheck:
+      # Via TCP: durante a inicialização o Postgres só atende pelo socket local,
+      # e sem o -h ele pareceria pronto antes da hora.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  # Executa uma vez e termina. Carregar a aplicação cria a tabela; feito aqui,
+  # as réplicas não disputam a criação ao subir juntas em um banco vazio.
+  db-init:
+    <<: *backend
+    command: ["python", "-c", "import run"]
+    restart: on-failure:5
+    healthcheck:
+      disable: true
+    networks:
+      - db-net
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    <<: *backend
+    restart: unless-stopped
+    deploy:
+      replicas: ${BACKEND_REPLICAS:-3}
+    networks:
+      - web-net
+      - db-net
+    depends_on:
+      db:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+
+  frontend:
+    image: guess-frontend:${FRONTEND_VERSION:-1.0.0}
+    build:
+      context: ./frontend
+      args:
+        NODE_VERSION: ${NODE_VERSION:-18}
+        NGINX_VERSION: ${NGINX_VERSION:-1.30}
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-30300}:80"
+    networks:
+      - web-net
+    depends_on:
+      backend:
+        condition: service_healthy
+
+networks:
+  # NGINX <-> backends
+  web-net:
+  # Backends <-> Postgres. "internal": sem acesso externo.
+  db-net:
+    internal: true
+
+volumes:
+  db-data:
